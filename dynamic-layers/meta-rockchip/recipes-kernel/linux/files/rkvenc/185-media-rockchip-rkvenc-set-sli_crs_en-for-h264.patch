@@ -1,0 +1,46 @@
+From: Stefano Viola <stefano.viola@toradex.com>
+Subject: [PATCH] media: rockchip: rkvenc: set sli_crs_en for H.264
+
+The H.264 register image leaves SLI_CFG_H264 at zero. On the RK3568
+(vepu540) every H.264 picture then decodes wrong from the first intra
+frame on: textured macroblocks are right, flat areas drift, PSNR against
+the source is 7 to 9 dB at any QP, with CABAC or CAVLC, with or without
+the 8x8 transform and the loop filter. The encoder predicts from other
+neighbours than the ones a decoder has.
+
+Rockchip MPP sets sli_crs_en (bit 31) for every H.264 picture and only
+clears it when it forces a slice split. With the bit set the same stream
+reaches 44 to 48 dB at 8 Mbit/s for 1080p.
+
+Found by comparing the registers MPP writes on the vendor kernel with
+the ones this driver writes, for the same input frame. Tested on RK3568
+only.
+
+Upstream-Status: Pending
+Signed-off-by: Stefano Viola <stefano.viola@toradex.com>
+---
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu541-h264.c
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu541-h264.c
+@@ -196,6 +196,10 @@
+ 
+ 	rkvenc_img_l1(img, RKVENC_DTRNS_CFG, RKVENC_DTRNS_CFG_DSPR_OTSD);
+ 
++	/* One slice per picture: prediction may cross the slice boundary */
++	rkvenc_img_l1(img, RKVENC_SLI_CFG_H264,
++		      RKVENC_SLI_CFG_H264_SLI_CRS_EN);
++
+ 	rkvenc_img_l1(img, RKVENC_KLUT_OFST, f->intra ? 0 : 3);
+ 	for (i = 0; i < RKVENC_KLUT_WORDS; i++)
+ 		rkvenc_img_l1(img, RKVENC_KLUT_WGT(i), rkvenc_h264_klut[i]);
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu541-regs.h
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu541-regs.h
+@@ -67,6 +67,9 @@
+ #define RKVENC_SRC_PROC				0x058
+ #define   RKVENC_SRC_PROC_TXA_EN		BIT(29)
+ 
++#define RKVENC_SLI_CFG_H264			0x05c
++#define   RKVENC_SLI_CFG_H264_SLI_CRS_EN	BIT(31)
++
+ #define RKVENC_KLUT_OFST			0x064
+ #define RKVENC_KLUT_WGT(n)			(0x068 + 4 * (n))
+ #define   RKVENC_KLUT_WORDS			24
