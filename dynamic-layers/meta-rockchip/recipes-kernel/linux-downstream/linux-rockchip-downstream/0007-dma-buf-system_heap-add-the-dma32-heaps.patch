@@ -1,0 +1,112 @@
+From: Stefano Viola <stefano.viola@toradex.com>
+Subject: [PATCH] dma-buf: system_heap: add the dma32 heaps
+
+RGA2 has its own 32-bit MMU and refuses buffers above 4 GiB ("RGA_MMU
+unsupported memory larger than 4G"). The Rockchip user space (MPP,
+librga, the GStreamer plugin) asks for such buffers from the heaps
+"system-dma32" and "system-uncached-dma32" and falls back to the plain
+system heap when they are missing. This tree has the code for them only
+in rk_system_heap.c, which is not built, so on a module with 4 GiB of
+RAM every RGA job on decoder output fails.
+
+Add the two heaps to the system heap: same code, pages allocated with
+__GFP_DMA32.
+
+Upstream-Status: Pending [Rockchip vendor kernel]
+Signed-off-by: Stefano Viola <stefano.viola@toradex.com>
+---
+--- a/drivers/dma-buf/heaps/system_heap.c
++++ b/drivers/dma-buf/heaps/system_heap.c
+@@ -23,6 +23,8 @@
+ 
+ static struct dma_heap *sys_heap;
+ static struct dma_heap *sys_uncached_heap;
++static struct dma_heap *sys_dma32_heap;
++static struct dma_heap *sys_uncached_dma32_heap;
+ 
+ struct system_heap_buffer {
+ 	struct dma_heap *heap;
+@@ -438,7 +440,8 @@
+ };
+ 
+ static struct page *alloc_largest_available(unsigned long size,
+-					    unsigned int max_order)
++					    unsigned int max_order,
++					    gfp_t extra_gfp)
+ {
+ 	struct page *page;
+ 	int i;
+@@ -449,7 +452,7 @@
+ 		if (max_order < orders[i])
+ 			continue;
+ 
+-		page = alloc_pages(order_flags[i], orders[i]);
++		page = alloc_pages(order_flags[i] | extra_gfp, orders[i]);
+ 		if (!page)
+ 			continue;
+ 		return page;
+@@ -463,6 +466,9 @@
+ 					       u64 heap_flags,
+ 					       bool uncached)
+ {
++	/* The "-dma32" heaps only give pages below 4 GiB. */
++	gfp_t extra_gfp = (heap == sys_dma32_heap ||
++			   heap == sys_uncached_dma32_heap) ? __GFP_DMA32 : 0;
+ 	struct system_heap_buffer *buffer;
+ 	DEFINE_DMA_BUF_EXPORT_INFO(exp_info);
+ 	unsigned long size_remaining = len;
+@@ -496,7 +502,8 @@
+ 			goto free_buffer;
+ 		}
+ 
+-		page = alloc_largest_available(size_remaining, max_order);
++		page = alloc_largest_available(size_remaining, max_order,
++					       extra_gfp);
+ 		if (!page)
+ 			goto free_buffer;
+ 
+@@ -590,6 +597,11 @@
+ 	.allocate = system_uncached_heap_not_initialized,
+ };
+ 
++static struct dma_heap_ops system_uncached_dma32_heap_ops = {
++	/* After system_heap_create is complete, we will swap this */
++	.allocate = system_uncached_heap_not_initialized,
++};
++
+ static int system_heap_create(void)
+ {
+ 	struct dma_heap_export_info exp_info;
+@@ -614,6 +626,32 @@
+ 	mb(); /* make sure we only set allocate after dma_mask is set */
+ 	system_uncached_heap_ops.allocate = system_uncached_heap_allocate;
+ 
++	/*
++	 * Same two heaps limited to memory below 4 GiB, for devices that
++	 * cannot address more (RGA2). The names are the ones the Rockchip
++	 * user space (MPP, librga) looks for.
++	 */
++	exp_info.name = "system-dma32";
++	exp_info.ops = &system_heap_ops;
++	exp_info.priv = NULL;
++
++	sys_dma32_heap = dma_heap_add(&exp_info);
++	if (IS_ERR(sys_dma32_heap))
++		return PTR_ERR(sys_dma32_heap);
++
++	exp_info.name = "system-uncached-dma32";
++	exp_info.ops = &system_uncached_dma32_heap_ops;
++	exp_info.priv = NULL;
++
++	sys_uncached_dma32_heap = dma_heap_add(&exp_info);
++	if (IS_ERR(sys_uncached_dma32_heap))
++		return PTR_ERR(sys_uncached_dma32_heap);
++
++	dma_coerce_mask_and_coherent(dma_heap_get_dev(sys_uncached_dma32_heap),
++				     DMA_BIT_MASK(64));
++	mb(); /* make sure we only set allocate after dma_mask is set */
++	system_uncached_dma32_heap_ops.allocate = system_uncached_heap_allocate;
++
+ 	return 0;
+ }
+ module_init(system_heap_create);

@@ -1,0 +1,25 @@
+From: Stefano Viola <stefano.viola@toradex.com>
+Subject: [PATCH] drm/rockchip: dw_hdmi: do not use a missing HDMI PHY
+
+The late_register hook stores the debugfs directory in hdmi->phy without
+checking the pointer. SoCs that use the PHY inside the controller, like
+the RK3568, have no PHY device: the kernel dies with a NULL pointer
+dereference when the DRM device is registered. Every other user of
+hdmi->phy in this file checks it. Do the same here.
+
+Upstream-Status: Pending [Rockchip vendor kernel]
+Signed-off-by: Stefano Viola <stefano.viola@toradex.com>
+---
+--- a/drivers/gpu/drm/rockchip/dw_hdmi-rockchip.c
++++ b/drivers/gpu/drm/rockchip/dw_hdmi-rockchip.c
+@@ -2074,7 +2074,9 @@
+ 	 * HDMI debugfs directory (/sys/kernel/debug/dri/0/hdmiX/) to the
+ 	 * PHY driver via phy->debugfs.
+ 	 */
+-	if (!hdmi->phy->debugfs)
++	if (!hdmi->phy)
++		dw_hdmi_register_debugfs(hdmi->hdmi);
++	else if (!hdmi->phy->debugfs)
+ 		hdmi->phy->debugfs = dw_hdmi_register_debugfs(hdmi->hdmi);
+ 	dw_hdmi_phy_init(hdmi->hdmi);
+ 

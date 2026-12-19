@@ -1,0 +1,30 @@
+From: Stefano Viola <stefano.viola@toradex.com>
+Date: Fri, 18 Dec 2026 03:20:00 +0100
+Subject: [PATCH] net: wireless: bcmdhd: build with an absolute $(src) path
+
+Since Linux 6.5, $(src) is an absolute path for out-of-tree builds, so
+"-I$(srctree)/$(BCMDHD_ROOT)" doubles the path and the driver headers are
+not found, and DHD_COMPILED embeds the absolute build path in the binary.
+Use $(BCMDHD_ROOT) directly and a fixed DHD_COMPILED string.
+
+Same change as the do_patch sed in linux-rockchip_6.12.bb of
+github.com/JeffyCN/meta-rockchip (branch wrynose), as a patch.
+
+Upstream-Status: Inappropriate [vendor driver, build fix also carried by the Rockchip Yocto layer]
+Signed-off-by: Stefano Viola <stefano.viola@toradex.com>
+---
+diff --git a/drivers/net/wireless/rockchip_wlan/rkwifi/bcmdhd/Makefile b/drivers/net/wireless/rockchip_wlan/rkwifi/bcmdhd/Makefile
+index fc4a4f670..be1276ed5 100755
+--- a/drivers/net/wireless/rockchip_wlan/rkwifi/bcmdhd/Makefile
++++ b/drivers/net/wireless/rockchip_wlan/rkwifi/bcmdhd/Makefile
+@@ -476,8 +476,8 @@ ARCH ?= arm64
+ BCMDHD_ROOT = $(src)
+ #$(warning "BCMDHD_ROOT=$(BCMDHD_ROOT)")
+ EXTRA_CFLAGS = $(DHDCFLAGS)
+-EXTRA_CFLAGS += -DDHD_COMPILED=\"$(BCMDHD_ROOT)\"
+-EXTRA_CFLAGS += -I$(srctree)/$(BCMDHD_ROOT)/include/ -I$(srctree)/$(BCMDHD_ROOT)/
++EXTRA_CFLAGS += -DDHD_COMPILED=\"bcmdhd\"
++EXTRA_CFLAGS += -I$(BCMDHD_ROOT)/include/ -I$(BCMDHD_ROOT)/
+ ifeq ($(CONFIG_AP6XXX),m)
+ EXTRA_LDFLAGS += --strip-debug
+ endif

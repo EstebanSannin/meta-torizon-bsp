@@ -1,0 +1,28 @@
+From: Stefano Viola <stefano.viola@toradex.com>
+Subject: [PATCH] iommu/rockchip: keep v2 page tables below 4 GiB
+
+The v2 page table format can describe 40-bit addresses, and the tables
+themselves are allocated anywhere in memory. The IOMMU of the RK3568 NPU
+does not accept a directory table above 4 GiB: every NPU job times out.
+Seen on a 4 GiB board with this kernel; the 5.10 vendor kernel allocated
+the tables with GFP_DMA32. Do the same again.
+
+Upstream-Status: Pending [Rockchip vendor kernel; same fix carried for mainline]
+Signed-off-by: Stefano Viola <stefano.viola@toradex.com>
+---
+--- a/drivers/iommu/rockchip-iommu.c
++++ b/drivers/iommu/rockchip-iommu.c
+@@ -1843,7 +1843,12 @@
+ 	.mk_dtentries = &rk_mk_dte_v2,
+ 	.mk_ptentries = &rk_mk_pte_v2,
+ 	.dma_bit_mask = DMA_BIT_MASK(40),
+-	.gfp_flags = 0,
++	/*
++	 * Not every v2 instance takes a page table above 4 GiB: the one of
++	 * the RK3568 NPU answers with a bus error. Keep the tables low, as
++	 * the 5.10 vendor kernel did. Mapped pages can still be anywhere.
++	 */
++	.gfp_flags = GFP_DMA32,
+ };
+ 
+ static const struct of_device_id rk_iommu_dt_ids[] = {

@@ -1,0 +1,32 @@
+From: Stefano Viola <stefano.viola@toradex.com>
+Subject: [PATCH] video: rockchip: rga3: register after the deferred probes
+
+rga_init() registers the platform drivers and expects the RGA cores to
+be probed at once: it then binds the IOMMU and registers /dev/rga. When
+the power domain controller is probed late (it waits for a regulator of
+the PMIC), the RGA core is still deferred at late_initcall time, no
+scheduler exists and the driver stops with "binding map scheduler
+failed": no /dev/rga. Use late_initcall_sync, which runs after the
+deferred probe list has been processed.
+
+Upstream-Status: Pending [Rockchip vendor kernel]
+Signed-off-by: Stefano Viola <stefano.viola@toradex.com>
+---
+--- a/drivers/video/rockchip/rga3/rga_drv.c
++++ b/drivers/video/rockchip/rga3/rga_drv.c
+@@ -1750,7 +1750,14 @@
+ #elif defined CONFIG_VIDEO_REVERSE_IMAGE
+ fs_initcall(rga_init);
+ #else
+-late_initcall(rga_init);
++/*
++ * rga_init() needs the cores probed when the drivers are registered: it
++ * binds the IOMMU and registers /dev/rga right after. A core whose power
++ * domain controller is still deferred at late_initcall time is not probed
++ * yet, and the whole driver then gives up. Run after the deferred probes
++ * have been retried.
++ */
++late_initcall_sync(rga_init);
+ #endif
+ #else
+ fs_initcall(rga_init);

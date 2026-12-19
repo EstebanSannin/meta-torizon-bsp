@@ -1,0 +1,34 @@
+From: Stefano Viola <stefano.viola@toradex.com>
+Subject: [PATCH] pmdomain: rockchip: defer when the domain supply is not ready
+
+A domain can name its supply (<name>-supply in the power controller
+node). If the regulator has not been probed yet the lookup returns
+-EPROBE_DEFER, which was treated as no supply: the domain was switched
+on with its rail off. On the RK3568 the NPU rail is off at boot unless
+the boot loader enables it, the idle request then never gets its ack and
+the kernel panics (panic_on_set_idle). Return the deferral instead, so
+that the consumer is probed again once the PMIC is there.
+
+Upstream-Status: Pending [Rockchip vendor kernel]
+Signed-off-by: Stefano Viola <stefano.viola@toradex.com>
+---
+--- a/drivers/pmdomain/rockchip/pm-domains.c
++++ b/drivers/pmdomain/rockchip/pm-domains.c
+@@ -1232,6 +1232,17 @@
+ 			pd->supply = devm_regulator_get_optional(pd->pmu->dev,
+ 								 genpd->name);
+ 
++		/*
++		 * The supply is described but its regulator is not there
++		 * yet: powering the domain now would hang its bus. Let the
++		 * consumer probe again later.
++		 */
++		if (power_on && IS_ERR(pd->supply) &&
++		    PTR_ERR(pd->supply) == -EPROBE_DEFER) {
++			rockchip_pmu_unlock(pd);
++			return -EPROBE_DEFER;
++		}
++
+ 		if (power_on && !IS_ERR(pd->supply)) {
+ 			ret = regulator_enable(pd->supply);
+ 			if (ret < 0) {
