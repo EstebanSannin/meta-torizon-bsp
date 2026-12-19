@@ -1,0 +1,12 @@
+# short-description: Create OTA-enabled image of Torizon OS for Rockchip
+# long-description: Creates a GPT image with the OSTree physical sysroot as
+# the only partition. The loaders are written at the offsets the Rockchip
+# BootROM and U-Boot SPL expect, outside the partition table:
+#   sector 64     idbloader.img (DDR init + U-Boot SPL)
+#   sector 8128   U-Boot environment (32 KiB)
+#   sector 16384  u-boot.itb (TF-A + U-Boot)
+part loader1 --source rawcopy --sourceparams="file=${SPL_BINARY}" --ondisk mmcblk --no-table --offset 64s
+part loader2 --source rawcopy --sourceparams="file=u-boot.${UBOOT_SUFFIX}" --ondisk mmcblk --no-table --offset 16384s
+part / --source otaimage --ondisk mmcblk --fstype=ext4 --offset 32768s
+
+bootloader --ptable gpt
