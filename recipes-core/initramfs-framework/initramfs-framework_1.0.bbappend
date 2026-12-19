@@ -97,3 +97,10 @@ INITRAMFS_EXTRA_KMODS:append:mx95-nxp-bsp = "\
     dw_mipi_dsi \
     display_connector \
 "
+
+# Modules necessary for the Verdin RK3568J (mainline kernel) to display the
+# splash screen on HDMI. The downstream kernel has them built in.
+INITRAMFS_EXTRA_KMODS:append:verdin-rk3568j = "\
+    display_connector \
+    rockchipdrm \
+"

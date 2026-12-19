@@ -1,0 +1,58 @@
+From: Stefano Viola <stefano.viola@toradex.com>
+Subject: [PATCH] pmdomain: rockchip: power the RK3568 NPU domain after its
+ supply
+
+The NPU of the RK3568 has its own supply rail. When the boot firmware
+leaves that rail off, powering the NPU power domain fails ("failed to get
+ack on domain npu") and the system stalls shortly after, because the
+domain is switched before the regulator driver has probed.
+
+Mark the domain as needing a regulator, as already done for the NPU
+domain of the RK3588: the domain is then considered off at probe and its
+"domain-supply" is enabled before it is powered on.
+
+Upstream-Status: Pending
+Signed-off-by: Stefano Viola <stefano.viola@toradex.com>
+---
+--- a/drivers/pmdomain/rockchip/pm-domains.c
++++ b/drivers/pmdomain/rockchip/pm-domains.c
+@@ -137,6 +137,20 @@
+ 	.active_wakeup = wakeup,			\
+ }
+ 
++#define DOMAIN_M_R(_name, pwr, status, req, idle, ack, wakeup, regulator)	\
++{							\
++	.name = _name,				\
++	.pwr_w_mask = (pwr) << 16,			\
++	.pwr_mask = (pwr),				\
++	.status_mask = (status),			\
++	.req_w_mask = (req) << 16,			\
++	.req_mask = (req),				\
++	.idle_mask = (idle),				\
++	.ack_mask = (ack),				\
++	.active_wakeup = wakeup,			\
++	.need_regulator = regulator,			\
++}
++
+ #define DOMAIN_M_G_SD(_name, pwr, status, req, idle, ack, g_mask, mem, wakeup, keepon)	\
+ {							\
+ 	.name = _name,					\
+@@ -226,6 +240,9 @@
+ #define DOMAIN_RK3568(name, pwr, req, wakeup)		\
+ 	DOMAIN_M(name, pwr, pwr, req, req, req, wakeup)
+ 
++#define DOMAIN_RK3568_R(name, pwr, req, wakeup, regulator)	\
++	DOMAIN_M_R(name, pwr, pwr, req, req, req, wakeup, regulator)
++
+ #define DOMAIN_RK3576(name, p_offset, pwr, status, r_status, r_offset, req, idle, g_mask, wakeup)	\
+ 	DOMAIN_M_O_R_G(name, p_offset, pwr, status, 0, r_status, r_status, r_offset, req, idle, idle, g_mask, wakeup)
+ 
+@@ -1250,7 +1267,7 @@
+ };
+ 
+ static const struct rockchip_domain_info rk3568_pm_domains[] = {
+-	[RK3568_PD_NPU]		= DOMAIN_RK3568("npu",  BIT(1), BIT(2),  false),
++	[RK3568_PD_NPU]		= DOMAIN_RK3568_R("npu", BIT(1), BIT(2), false, true),
+ 	[RK3568_PD_GPU]		= DOMAIN_RK3568("gpu",  BIT(0), BIT(1),  false),
+ 	[RK3568_PD_VI]		= DOMAIN_RK3568("vi",   BIT(6), BIT(3),  false),
+ 	[RK3568_PD_VO]		= DOMAIN_RK3568("vo",   BIT(7), BIT(4),  false),
