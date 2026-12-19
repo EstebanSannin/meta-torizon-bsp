@@ -1,0 +1,32 @@
+From: Stefano Viola <stefano.viola@toradex.com>
+Subject: [PATCH] rknpu: iommu: follow the DMA cookie layout of recent kernels
+
+The driver allocates I/O virtual addresses from the iova domain inside
+the DMA cookie of its IOMMU domain. struct iommu_dma_cookie is private to
+drivers/iommu/dma-iommu.c, so the driver carries its own copy of the
+beginning of that structure.
+
+Since v6.15 the cookie no longer starts with a type field (the type moved
+to struct iommu_domain as cookie_type) and the iova domain is its first
+member. With the old copy the driver would use a wrong address for the
+iova domain. Drop the type member on those kernels.
+
+This stays a copy of a kernel-private layout: it has to be checked again
+on every kernel update.
+
+Upstream-Status: Inappropriate [vendor driver, out-of-tree]
+Signed-off-by: Stefano Viola <stefano.viola@toradex.com>
+---
+--- a/include/rknpu_iommu.h
++++ b/include/rknpu_iommu.h
+@@ -25,8 +25,10 @@
+ };
+ 
+ struct rknpu_iommu_dma_cookie {
++#if KERNEL_VERSION(6, 15, 0) > LINUX_VERSION_CODE
+ 	enum iommu_dma_cookie_type type;
+ 
++#endif
+ 	/* Full allocator for IOMMU_DMA_IOVA_COOKIE */
+ 	struct iova_domain iovad;
+ };

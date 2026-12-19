@@ -1,0 +1,54 @@
+From: Stefano Viola <stefano.viola@toradex.com>
+Subject: [PATCH] rknpu: make devfreq support a driver option
+
+The driver enables its devfreq code whenever the kernel has
+CONFIG_PM_DEVFREQ. That code depends on the Rockchip vendor OPP, system
+monitor and IPA interfaces, which mainline kernels do not have.
+
+Key it on a driver specific option, CONFIG_ROCKCHIP_RKNPU_DEVFREQ, so an
+out-of-tree build can leave it out. Without it the NPU runs at the clock
+rate and supply voltage set by the bootloader and the device tree, and has
+no thermal cooling device.
+
+Upstream-Status: Inappropriate [vendor driver, out-of-tree]
+Signed-off-by: Stefano Viola <stefano.viola@toradex.com>
+---
+--- a/rknpu_debugger.c
++++ b/rknpu_debugger.c
+@@ -14,7 +14,7 @@
+ #include <asm/div64.h>
+ 
+ #ifndef FPGA_PLATFORM
+-#ifdef CONFIG_PM_DEVFREQ
++#ifdef CONFIG_ROCKCHIP_RKNPU_DEVFREQ
+ #include <../drivers/devfreq/governor.h>
+ #endif
+ #endif
+@@ -193,7 +193,7 @@
+ 	return 0;
+ }
+ 
+-#ifdef CONFIG_PM_DEVFREQ
++#ifdef CONFIG_ROCKCHIP_RKNPU_DEVFREQ
+ static ssize_t rknpu_freq_set(struct file *file, const char __user *ubuf,
+ 			      size_t len, loff_t *offp)
+ {
+--- a/include/rknpu_devfreq.h
++++ b/include/rknpu_devfreq.h
+@@ -7,7 +7,7 @@
+ #ifndef __LINUX_RKNPU_DEVFREQ_H
+ #define __LINUX_RKNPU_DEVFREQ_H
+ 
+-#ifdef CONFIG_PM_DEVFREQ
++#ifdef CONFIG_ROCKCHIP_RKNPU_DEVFREQ
+ void rknpu_devfreq_lock(struct rknpu_device *rknpu_dev);
+ void rknpu_devfreq_unlock(struct rknpu_device *rknpu_dev);
+ int rknpu_devfreq_init(struct rknpu_device *rknpu_dev);
+@@ -41,6 +41,6 @@
+ {
+ 	return -EOPNOTSUPP;
+ }
+-#endif /* CONFIG_PM_DEVFREQ */
++#endif /* CONFIG_ROCKCHIP_RKNPU_DEVFREQ */
+ 
+ #endif /* __LINUX_RKNPU_DEVFREQ_H_ */

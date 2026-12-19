@@ -1,0 +1,31 @@
+From: Stefano Viola <stefano.viola@toradex.com>
+Subject: [PATCH] rknpu: build with the DRM and module API of recent kernels
+
+- struct drm_driver lost its date field in v6.14.
+- MODULE_IMPORT_NS() takes a string literal since v6.13.
+
+Upstream-Status: Inappropriate [vendor driver, out-of-tree]
+Signed-off-by: Stefano Viola <stefano.viola@toradex.com>
+---
+--- a/rknpu_drv.c
++++ b/rknpu_drv.c
+@@ -770,7 +770,9 @@
+ 	.fops = &rknpu_drm_driver_fops,
+ 	.name = DRIVER_NAME,
+ 	.desc = DRIVER_DESC,
++#if KERNEL_VERSION(6, 14, 0) > LINUX_VERSION_CODE
+ 	.date = DRIVER_DATE,
++#endif
+ 	.major = DRIVER_MAJOR,
+ 	.minor = DRIVER_MINOR,
+ 	.patchlevel = DRIVER_PATCHLEVEL,
+@@ -1692,6 +1694,8 @@
+ MODULE_LICENSE("GPL v2");
+ MODULE_VERSION(RKNPU_GET_DRV_VERSION_STRING(DRIVER_MAJOR, DRIVER_MINOR,
+ 					    DRIVER_PATCHLEVEL));
+-#if KERNEL_VERSION(5, 16, 0) < LINUX_VERSION_CODE
++#if KERNEL_VERSION(6, 13, 0) <= LINUX_VERSION_CODE
++MODULE_IMPORT_NS("DMA_BUF");
++#elif KERNEL_VERSION(5, 16, 0) < LINUX_VERSION_CODE
+ MODULE_IMPORT_NS(DMA_BUF);
+ #endif

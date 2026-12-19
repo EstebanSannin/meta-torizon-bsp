@@ -1,0 +1,36 @@
+From: Stefano Viola <stefano.viola@toradex.com>
+Subject: [PATCH] rknpu: gem: build without pfn_t
+
+pfn_t and <linux/pfn_t.h> were removed in v6.16; vmf_insert_mixed() takes
+a plain page frame number there.
+
+Upstream-Status: Inappropriate [vendor driver, out-of-tree]
+Signed-off-by: Stefano Viola <stefano.viola@toradex.com>
+---
+--- a/rknpu_gem.c
++++ b/rknpu_gem.c
+@@ -14,8 +14,10 @@
+ #include <linux/shmem_fs.h>
+ #include <linux/dma-buf.h>
+ #include <linux/iommu.h>
++#include <linux/version.h>
++#if KERNEL_VERSION(6, 16, 0) > LINUX_VERSION_CODE
+ #include <linux/pfn_t.h>
+-#include <linux/version.h>
++#endif
+ #include <linux/version_compat_defs.h>
+ #include <asm/cacheflush.h>
+ #include <linux/vmalloc.h>
+@@ -1286,8 +1288,12 @@
+ 	}
+ 
+ 	pfn = page_to_pfn(rknpu_obj->pages[page_offset]);
++#if KERNEL_VERSION(6, 16, 0) <= LINUX_VERSION_CODE
++	return vmf_insert_mixed(vma, vmf->address, pfn);
++#else
+ 	return vmf_insert_mixed(vma, vmf->address,
+ 				__pfn_to_pfn_t(pfn, PFN_DEV));
++#endif
+ }
+ #elif KERNEL_VERSION(4, 14, 0) <= LINUX_VERSION_CODE
+ int rknpu_gem_fault(struct vm_fault *vmf)

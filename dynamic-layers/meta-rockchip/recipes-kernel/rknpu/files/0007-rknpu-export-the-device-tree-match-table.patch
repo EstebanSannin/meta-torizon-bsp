@@ -1,0 +1,20 @@
+From: Stefano Viola <stefano.viola@toradex.com>
+Subject: [PATCH] rknpu: export the device tree match table
+
+The driver has an of_match table but no MODULE_DEVICE_TABLE() for it, as
+the vendor kernel builds it in. Built as a module it then has no "of:"
+alias and udev never loads it for the NPU node.
+
+Upstream-Status: Inappropriate [vendor driver, out-of-tree]
+Signed-off-by: Stefano Viola <stefano.viola@toradex.com>
+---
+--- a/rknpu_drv.c
++++ b/rknpu_drv.c
+@@ -338,6 +338,7 @@
+ 	},
+ 	{},
+ };
++MODULE_DEVICE_TABLE(of, rknpu_of_match);
+ 
+ static int rknpu_get_drv_version(uint32_t *version)
+ {

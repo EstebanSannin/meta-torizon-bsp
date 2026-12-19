@@ -1,0 +1,25 @@
+From: Stefano Viola <stefano.viola@toradex.com>
+Subject: [PATCH] rknpu: use hrtimer_setup() on recent kernels
+
+hrtimer_init() was removed in v6.15. hrtimer_setup(), available since
+v6.13, takes the callback as an argument.
+
+Upstream-Status: Inappropriate [vendor driver, out-of-tree]
+Signed-off-by: Stefano Viola <stefano.viola@toradex.com>
+---
+--- a/rknpu_drv.c
++++ b/rknpu_drv.c
+@@ -817,8 +817,13 @@
+ static void rknpu_init_timer(struct rknpu_device *rknpu_dev)
+ {
+ 	rknpu_dev->kt = ktime_set(0, RKNPU_LOAD_INTERVAL);
++#if KERNEL_VERSION(6, 13, 0) <= LINUX_VERSION_CODE
++	hrtimer_setup(&rknpu_dev->timer, hrtimer_handler, CLOCK_MONOTONIC,
++		      HRTIMER_MODE_REL);
++#else
+ 	hrtimer_init(&rknpu_dev->timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+ 	rknpu_dev->timer.function = hrtimer_handler;
++#endif
+ 	hrtimer_start(&rknpu_dev->timer, rknpu_dev->kt, HRTIMER_MODE_REL);
+ }
+ 

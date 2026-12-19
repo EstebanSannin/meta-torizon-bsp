@@ -1,0 +1,31 @@
+From: Stefano Viola <stefano.viola@toradex.com>
+Subject: [PATCH] rknpu: let runtime PM work without devfreq
+
+The runtime PM callbacks of the driver only forward to the devfreq code.
+When devfreq is not built, the inline stubs return -EOPNOTSUPP, so the first
+pm_runtime_get_sync() fails and the probe is aborted:
+
+  RKNPU fde40000.npu: RKNPU: failed to get pm runtime for rknpu, ret: -95
+
+There is nothing to do in these callbacks without devfreq: return 0.
+
+Upstream-Status: Inappropriate [vendor driver, out-of-tree]
+Signed-off-by: Stefano Viola <stefano.viola@toradex.com>
+---
+--- a/include/rknpu_devfreq.h
++++ b/include/rknpu_devfreq.h
+@@ -34,12 +34,12 @@
+ 
+ static inline int rknpu_devfreq_runtime_suspend(struct device *dev)
+ {
+-	return -EOPNOTSUPP;
++	return 0;
+ }
+ 
+ static inline int rknpu_devfreq_runtime_resume(struct device *dev)
+ {
+-	return -EOPNOTSUPP;
++	return 0;
+ }
+ #endif /* CONFIG_ROCKCHIP_RKNPU_DEVFREQ */
+ 
