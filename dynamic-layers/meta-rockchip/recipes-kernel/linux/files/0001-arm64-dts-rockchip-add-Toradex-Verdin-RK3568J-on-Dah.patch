@@ -25,7 +25,7 @@ diff -u -N -r a/arch/arm64/boot/dts/rockchip/Makefile b/arch/arm64/boot/dts/rock
 diff -u -N -r a/arch/arm64/boot/dts/rockchip/rk3568-verdin-dahlia.dts b/arch/arm64/boot/dts/rockchip/rk3568-verdin-dahlia.dts
 --- a/arch/arm64/boot/dts/rockchip/rk3568-verdin-dahlia.dts
 +++ b/arch/arm64/boot/dts/rockchip/rk3568-verdin-dahlia.dts
-@@ -0,0 +1,644 @@
+@@ -0,0 +1,666 @@
 +// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 +/*
 + * Toradex Verdin RK3568J on the Dahlia carrier board.
@@ -201,6 +201,22 @@ diff -u -N -r a/arch/arm64/boot/dts/rockchip/rk3568-verdin-dahlia.dts b/arch/arm
 +	tx_delay = <0x3c>;
 +	rx_delay = <0x2f>;
 +	status = "okay";
++};
++
++/*
++ * Verdin CTRL_SLEEP_MOCI#: the carrier board powers its peripherals (USB hub,
++ * SD card) only while this signal is high.
++ */
++&gpio0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&ctrl_sleep_moci>;
++
++	ctrl-sleep-moci-hog {
++		gpio-hog;
++		gpios = <RK_PD4 GPIO_ACTIVE_HIGH>;
++		line-name = "CTRL_SLEEP_MOCI#";
++		output-high;
++	};
 +};
 +
 +&gpu {
@@ -505,6 +521,12 @@ diff -u -N -r a/arch/arm64/boot/dts/rockchip/rk3568-verdin-dahlia.dts b/arch/arm
 +};
 +
 +&pinctrl {
++	carrier {
++		ctrl_sleep_moci: ctrl-sleep-moci {
++			rockchip,pins = <0 RK_PD4 RK_FUNC_GPIO &pcfg_pull_none>;
++		};
++	};
++
 +	ethernet {
 +		eth_phy0_reset: eth-phy0-reset {
 +			rockchip,pins = <0 RK_PA6 RK_FUNC_GPIO &pcfg_pull_none>;
